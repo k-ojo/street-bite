@@ -1,0 +1,35 @@
+import mongoose from 'mongoose';
+
+const menuItemSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  description: { type: String, default: '' },
+  category: { type: String, default: 'Meals' },
+  price: { type: Number, required: true, min: 0 },
+  available: { type: Boolean, default: true },
+  imageUrl: { type: String, default: '' }
+}, { timestamps: true });
+
+const customerSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  phone: { type: String, required: true, trim: true, index: true },
+  address: { type: String, default: '' }
+}, { timestamps: true });
+customerSchema.index({ phone: 1 }, { unique: true });
+
+const orderSchema = new mongoose.Schema({
+  orderNumber: { type: String, unique: true },
+  source: { type: String, enum: ['phone', 'walk-in', 'online'], default: 'phone' },
+  customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true },
+  items: [{ menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem' }, name: String, unitPrice: Number, quantity: Number, notes: String }],
+  orderType: { type: String, enum: ['pickup', 'delivery'], default: 'pickup' },
+  deliveryAddress: { type: String, default: '' },
+  paymentMethod: { type: String, enum: ['cash', 'momo', 'card', 'unpaid'], default: 'unpaid' },
+  paymentStatus: { type: String, enum: ['unpaid', 'paid'], default: 'unpaid' },
+  status: { type: String, enum: ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'], default: 'pending' },
+  notes: { type: String, default: '' },
+  total: { type: Number, required: true, min: 0 }
+}, { timestamps: true });
+
+export const MenuItem = mongoose.model('MenuItem', menuItemSchema);
+export const Customer = mongoose.model('Customer', customerSchema);
+export const Order = mongoose.model('Order', orderSchema);

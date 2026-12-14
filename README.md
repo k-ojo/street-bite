@@ -1,0 +1,112 @@
+# StreetBite V1
+
+A restaurant order-management MVP with a customer ordering page and an Android companion that prompts staff after a completed mobile call.
+
+## V1 features
+
+- Staff overview with today's orders, active orders and sales summary.
+- Phone/staff order creation with customer details, pickup/delivery, menu items, quantities, payment method and notes.
+- Order list with search and status updates.
+- Menu creation, availability toggle and deletion.
+- Customer directory (customers are created/updated when an order is placed).
+- Public customer ordering page at `/order`.
+- Android companion: detects a mobile call that reached `OFFHOOK` and then returns to `IDLE`; displays a notification with **Create order** and **No order** actions.
+
+## Important scope and limitations
+
+- No audio recording, microphone access or call-log permission is used.
+- This Android companion does not retrieve the caller's phone number. Staff enter the customer's number manually.
+- The call integration is for cellular/mobile telephony calls, not WhatsApp or other VoIP calls.
+- Android background delivery varies by manufacturer and OS version. Validate on the actual target phones. This is a prototype integration, not a guarantee of delivery on every device.
+- V1 has no authentication, online payment gateway, SMS/WhatsApp messaging, printer integration, stock management or cloud deployment. Do not expose this development build to the public internet or use it with real customer data until authentication, authorization, validation, backups and privacy controls are added.
+- The example menu and prices are sample data. Replace them with the restaurant's approved menu and prices.
+
+## Requirements
+
+- Node.js 20 or newer
+- MongoDB Community Server running locally, or a MongoDB Atlas connection string
+- Android Studio (current stable) with Android SDK 35 and Kotlin support
+- Android 8.0+ phone for the companion; Android 13+ requires notification permission
+
+## 1. Start MongoDB
+
+Start your local MongoDB service. The default connection string is:
+
+`mongodb://127.0.0.1:27017/streetbite`
+
+Alternatively create `server/.env` from `server/.env.example` and set `MONGODB_URI` to your Atlas connection string.
+
+## 2. Install and run the web app
+
+From the project root:
+
+```bash
+npm install
+npm run install:all
+cp server/.env.example server/.env
+cp client/.env.example client/.env
+npm run seed --prefix server
+npm run dev
+```
+
+The staff dashboard is at `http://localhost:5173/` and the customer ordering page is at `http://localhost:5173/order`.
+
+If `npm run seed` is run before the `.env` is configured, it uses the local default MongoDB URI.
+
+## 3. Test the web app
+
+1. Open the staff dashboard.
+2. Go to **Menu management** and add or disable a menu item.
+3. Select **New phone order**.
+4. Enter a test customer name and phone number; select menu items and quantities.
+5. Save the order. It should appear under Orders and on the Overview page.
+6. Change the order status from `pending` to `confirmed`, `preparing`, `ready`, then `completed`.
+7. Open `/order` in another browser tab, add items to the cart and submit an online order. It should appear in the same staff order list with channel `online`.
+8. Visit Customers; the test customer should appear there.
+
+Suggested test data: `Test Customer`, `0240000000`, pickup, one Jollof rice with chicken. Use clearly fake test details, not real customer data.
+
+## 4. Build and install the Android companion
+
+1. Open the `android/` folder in Android Studio.
+2. Allow Gradle sync and install Android SDK 35 if prompted.
+3. Run the `app` configuration on a physical Android phone.
+4. Grant **Phone** permission and **Notifications** permission when prompted.
+5. Keep the companion installed. Check Android Settings → Apps → StreetBite Calls → Notifications are enabled. If the phone has battery optimization controls, allow background activity for testing.
+
+### Test the real call event
+
+Use a second phone to call the Android test phone. Answer the call, speak briefly, then hang up. After the call ends, StreetBite should display a notification asking whether the call resulted in an order. Tap **Create order**; the browser should open the staff app with the new phone-order form. Tap **No order** to dismiss without creating an order.
+
+A missed call that never reaches `OFFHOOK` should not prompt. Outgoing cellular calls that connect should prompt when they end.
+
+### Emulator note
+
+An Android emulator can help test the UI and permission flow, but real cellular call-state behaviour must be tested on a physical phone with an active SIM. The Android helper opens `http://10.0.2.2:5173` when running in the standard emulator. For a physical phone, replace that host in `MainActivity.kt` with the development computer's LAN IP address, ensure both devices are on the same Wi-Fi, and allow the Vite dev server through the computer firewall. For a deployed HTTPS web app, replace it with the deployed URL.
+
+## 5. Verify the API
+
+```bash
+curl http://localhost:5000/api/health
+curl http://localhost:5000/api/menu
+curl http://localhost:5000/api/orders
+```
+
+## API overview
+
+- `GET /api/health`
+- `GET /api/menu?all=true`
+- `POST /api/menu`, `PATCH /api/menu/:id`, `DELETE /api/menu/:id`
+- `GET /api/customers`, `POST /api/customers`
+- `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders`
+- `PATCH /api/orders/:id/status`, `PATCH /api/orders/:id/payment`
+- `GET /api/reports/summary`
+
+## Suggested next production steps
+
+1. Add staff authentication and role-based access (owner, cashier, kitchen).
+2. Add server-side authorization to every staff-only API route.
+3. Add order editing, refunds/cancellation audit trail and receipt printing.
+4. Add online payment integration only after choosing a Ghana-supported provider.
+5. Add automated tests, API rate limiting, structured logs, backups and HTTPS deployment.
+6. Review Google Play policy and Android background/permission behaviour before distribution.

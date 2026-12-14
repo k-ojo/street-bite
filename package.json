@@ -1,0 +1,6 @@
+{
+  "name": "streetbite-v1",
+  "private": true,
+  "scripts": {"dev": "concurrently \"npm run dev --prefix server\" \"npm run dev --prefix client\"", "install:all": "npm install --prefix server && npm install --prefix client"},
+  "devDependencies": {"concurrently": "^9.1.2"}
+}
