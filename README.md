@@ -23,7 +23,7 @@ A restaurant order-management MVP with a customer ordering page and an Android c
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 20.19 or newer
 - MongoDB Community Server running locally, or a MongoDB Atlas connection string
 - Android Studio (current stable) with Android SDK 35 and Kotlin support
 - Android 8.0+ phone for the companion; Android 13+ requires notification permission

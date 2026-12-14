@@ -23,7 +23,7 @@ app.post('/api/menu', asyncRoute(async (req, res) => {
   res.status(201).json(await MenuItem.create({ ...req.body, price: Number(price) }));
 }));
 app.patch('/api/menu/:id', asyncRoute(async (req, res) => {
-  const item = await MenuItem.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const item = await MenuItem.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!item) return res.status(404).json({ message: 'Menu item not found.' });
   res.json(item);
 }));
@@ -37,7 +37,7 @@ app.get('/api/customers', asyncRoute(async (req, res) => res.json(await Customer
 app.post('/api/customers', asyncRoute(async (req, res) => {
   const { name } = req.body; const phone = cleanPhone(req.body.phone);
   if (!name?.trim() || !phone) return res.status(400).json({ message: 'Customer name and phone are required.' });
-  const customer = await Customer.findOneAndUpdate({ phone }, { name: name.trim(), phone, address: req.body.address || '' }, { new: true, upsert: true, setDefaultsOnInsert: true });
+  const customer = await Customer.findOneAndUpdate({ phone }, { name: name.trim(), phone, address: req.body.address || '' }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true });
   res.status(201).json(customer);
 }));
 
@@ -57,7 +57,7 @@ app.post('/api/orders', asyncRoute(async (req, res) => {
   const customer = await Customer.findOneAndUpdate(
     { phone: cleanPhone(customerInput.phone) },
     { name: customerInput.name.trim(), phone: cleanPhone(customerInput.phone), address: customerInput.address || '' },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   );
   const orderItems = [];
   for (const line of items) {
@@ -74,13 +74,13 @@ app.post('/api/orders', asyncRoute(async (req, res) => {
 app.patch('/api/orders/:id/status', asyncRoute(async (req, res) => {
   const allowed = ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'];
   if (!allowed.includes(req.body.status)) return res.status(400).json({ message: 'Invalid order status.' });
-  const order = await Order.findByIdAndUpdate(req.params.id, { status: req.body.status }, { new: true }).populate('customer');
+  const order = await Order.findByIdAndUpdate(req.params.id, { status: req.body.status }, { returnDocument: 'after' }).populate('customer');
   if (!order) return res.status(404).json({ message: 'Order not found.' });
   res.json(order);
 }));
 app.patch('/api/orders/:id/payment', asyncRoute(async (req, res) => {
   if (!['paid', 'unpaid'].includes(req.body.paymentStatus)) return res.status(400).json({ message: 'Invalid payment status.' });
-  const order = await Order.findByIdAndUpdate(req.params.id, { paymentStatus: req.body.paymentStatus }, { new: true }).populate('customer');
+  const order = await Order.findByIdAndUpdate(req.params.id, { paymentStatus: req.body.paymentStatus }, { returnDocument: 'after' }).populate('customer');
   if (!order) return res.status(404).json({ message: 'Order not found.' });
   res.json(order);
 }));
