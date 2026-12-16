@@ -113,6 +113,12 @@ td { font-size: 12px; padding: 14px 10px; border-bottom: 1px dashed #d9c7ae; col
 td b { color: var(--ink); font-size: 12px; }
 td:nth-child(1) b { font: 500 12px var(--mono); }
 td small { display: block; color: var(--muted-paper); margin-top: 4px; font-size: 11px; }
+/* The action column stays in view while the rest of the table scrolls sideways. */
+th.act, td.act { position: sticky; right: 0; background: var(--paper); box-shadow: -10px 0 8px -8px #5a362466; }
+td.act { white-space: nowrap; }
+.act-in { display: flex; align-items: center; gap: 8px; }
+.next-btn { border: 0; background: var(--ink); color: #fff; border-radius: 4px; padding: 8px 11px; font: 400 14px var(--type); min-height: 34px; }
+.next-btn:hover { background: var(--bark); }
 td select { border: 1.5px solid #b79c7d; border-radius: 4px; padding: 6px; font-size: 11px; background: #fff; text-transform: capitalize; color: var(--ink); }
 /* Statuses are rubber stamps. */
 .status { display: inline-block; font: 500 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 4px 8px; border: 2px solid currentColor; border-radius: 3px; background: transparent; transform: rotate(-2deg); color: var(--muted-paper); }
@@ -302,7 +308,10 @@ input, select, textarea { outline-color: var(--red); }
   td:nth-child(1) { grid-area: order; } td:nth-child(2) { grid-area: cust; } td:nth-child(3) { grid-area: items; color: #3e2a20; }
   td:nth-child(4) { grid-area: total; text-align: right; } td:nth-child(5) { grid-area: chan; } td:nth-child(6) { grid-area: status; justify-self: end; } td:nth-child(7) { grid-area: update; }
   td b { font-size: 13px; }
+  th.act, td.act { position: static; box-shadow: none; background: none; }
+  .act-in { display: grid; gap: 8px; }
   td select { width: 100%; min-height: 44px; font-size: 14px; padding: 8px 10px; }
+  .next-btn { min-height: 46px; font-size: 16px; }
 
   .shop-head { padding: 0 18px; }
   .shop-hero { padding: 36px 22px 18px; }
