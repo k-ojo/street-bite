@@ -18,8 +18,25 @@ A restaurant order-management MVP with a customer ordering page and an Android c
 - This Android companion does not retrieve the caller's phone number. Staff enter the customer's number manually.
 - The call integration is for cellular/mobile telephony calls, not WhatsApp or other VoIP calls.
 - Android background delivery varies by manufacturer and OS version. Validate on the actual target phones. This is a prototype integration, not a guarantee of delivery on every device.
-- V1 has no authentication, online payment gateway, SMS/WhatsApp messaging, printer integration, stock management or cloud deployment. Do not expose this development build to the public internet or use it with real customer data until authentication, authorization, validation, backups and privacy controls are added.
+- Staff sign in with a username and password. The customer page at `/order` stays public. There is no online payment gateway, SMS/WhatsApp messaging, printer integration, stock management or cloud deployment. Before going public, add HTTPS, backups and privacy controls, and review the limits listed under Staff accounts and roles.
 - The example menu and prices are sample data. Replace them with the restaurant's approved menu and prices.
+
+## Staff accounts and roles
+
+Set `JWT_SECRET` (32+ characters), `OWNER_USERNAME` and `OWNER_PASSWORD` (8+ characters) in `server/.env`. On first start the server creates the owner account. The owner can then add staff on the **Team** page.
+
+| | Owner | Cashier | Kitchen |
+|---|---|---|---|
+| See orders | yes | yes | yes (no phone, address or payment details) |
+| Change order status | all statuses | all statuses | preparing / ready only |
+| Create orders, record payment | yes | yes | no |
+| Overview numbers, customers | yes | yes | no |
+| Add, edit, remove menu items | yes | no | no |
+| Manage staff accounts | yes | no | no |
+
+The server enforces every rule. The screen only hides what a role cannot use. Customers place orders from `/order` without an account (always recorded as online and unpaid).
+
+Known limits: the session token is kept in browser storage, failed-login limiting is in memory (resets on restart, one server only), and public order placement has no rate limit yet.
 
 ## Requirements
 

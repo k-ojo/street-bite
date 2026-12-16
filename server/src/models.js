@@ -30,6 +30,16 @@ const orderSchema = new mongoose.Schema({
   total: { type: Number, required: true, min: 0 }
 }, { timestamps: true });
 
+const userSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  username: { type: String, required: true, trim: true, lowercase: true, unique: true },
+  passwordHash: { type: String, required: true, select: false },
+  role: { type: String, enum: ['owner', 'cashier', 'kitchen'], required: true },
+  active: { type: Boolean, default: true },
+  tokenVersion: { type: Number, default: 0 } // bump to sign the user out everywhere
+}, { timestamps: true });
+
+export const User = mongoose.model('User', userSchema);
 export const MenuItem = mongoose.model('MenuItem', menuItemSchema);
 export const Customer = mongoose.model('Customer', customerSchema);
 export const Order = mongoose.model('Order', orderSchema);

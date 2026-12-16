@@ -248,6 +248,30 @@ input, select, textarea { outline-color: var(--red); }
 .basket-bar { display: none; }
 .shop .toast { background: var(--paper); }
 
+/* ---------- Sign in and team ---------- */
+.login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.login-card { position: relative; width: min(400px, 100%); background: var(--paper); border-radius: 4px 14px 4px 4px; box-shadow: var(--lift), 0 18px 40px #0003; padding: 34px 26px 26px; display: grid; gap: 14px; transform: rotate(-.6deg); }
+.login-card .tape { left: 40%; }
+.login-card .brand { font-size: 24px; color: var(--ink); }
+.login-card .rubber { justify-self: start; }
+.login-card h1 { font: 400 40px/1 var(--type); margin: 2px 0 4px; }
+.login-card label { display: grid; gap: 6px; font: 500 11px var(--mono); color: var(--muted-paper); }
+.login-card input { border: 1.5px solid #b79c7d; border-radius: 4px; padding: 12px; background: #fff; color: var(--ink); font: 16px var(--sans); min-height: 46px; }
+.form-error { margin: 0; padding: 9px 11px; border: 2px solid var(--red); color: var(--red-deep); border-radius: 3px; font: 500 12px/1.5 var(--mono); }
+.login-link { color: var(--bark); font: 500 12px var(--mono); text-underline-offset: 3px; }
+.who { display: grid; text-align: right; line-height: 1.25; }
+.who b { font: 500 12px var(--mono); }
+.who small { font: 500 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--red-deep); }
+.team-form { grid-template-columns: repeat(6, 1fr); }
+.team-form > :nth-child(1), .team-form > :nth-child(2), .team-form > :nth-child(3) { grid-column: span 2; }
+.team-form > :nth-child(4) { grid-column: span 1; } .team-form > :nth-child(5) { grid-column: span 1; }
+.team-row { display: flex; align-items: center; gap: 14px; padding: 13px 2px; border-bottom: 1px dashed #d9c7ae; flex-wrap: wrap; }
+.team-row.off { opacity: .6; }
+.team-row select { border: 1.5px solid #b79c7d; border-radius: 4px; padding: 7px; background: #fff; font-size: 12px; text-transform: capitalize; color: var(--ink); }
+.reset-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.reset-form input { border: 1.5px solid #b79c7d; border-radius: 4px; padding: 8px 10px; font-size: 12px; background: #fff; }
+.reset-form .primary { padding: 8px 12px; font-size: 13px; }
+
 /* ---------- Tablet and below ---------- */
 @media (max-width: 1050px) {
   .stats { grid-template-columns: repeat(2, 1fr); }
@@ -256,7 +280,7 @@ input, select, textarea { outline-color: var(--red); }
   /* Sidebar becomes a bottom tab bar. */
   .sidebar { inset: auto 0 0 0; width: auto; height: calc(62px + env(safe-area-inset-bottom)); padding: 0 8px env(safe-area-inset-bottom); flex-direction: row; align-items: center; border-top: 2px solid var(--bark); }
   .sidebar .brand, .side-label, .sidebar-bottom { display: none; }
-  .sidebar nav { grid-template-columns: repeat(4, 1fr); width: 100%; gap: 4px; }
+  .sidebar nav { grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; gap: 4px; }
   .sidebar nav button { flex-direction: column; justify-content: center; gap: 4px; padding: 6px 4px; min-height: 48px; font-size: 13px; text-align: center; border-left: 0; border-radius: 6px; }
   .sidebar nav button svg { width: 20px; height: 20px; }
   .main { margin-left: 0; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
@@ -265,6 +289,7 @@ input, select, textarea { outline-color: var(--red); }
   .mobile-brand { display: inline; font: 400 21px var(--type); }
   .content { padding: 24px 18px; }
   .page-title.banner h1 { font-size: 36px; }
+  .team-form { grid-template-columns: 1fr 1fr; } .team-form > * { grid-column: auto !important; }
 
   /* Orders as slips instead of a sideways-scrolling table. */
   .table-wrap { overflow: visible; }
@@ -326,6 +351,11 @@ input, select, textarea { outline-color: var(--red); }
   .menu-row > .switch { grid-column: 2; justify-self: start; padding: 8px 0; }
   .menu-row > .icon-btn { grid-column: 3; justify-self: end; }
   .customer-row > span { display: none; }
+  .who { display: none; }
+  .team-form { grid-template-columns: 1fr; }
+  .team-row { display: grid; grid-template-columns: 38px 1fr auto; row-gap: 8px; }
+  .team-row > select, .team-row > .reset-form, .team-row > .text-btn { grid-column: 2; justify-self: start; }
+  .team-row > .switch { grid-column: 3; grid-row: 1; }
 
   /* Order form is a bottom sheet with a sticky total. */
   .modal-backdrop { align-items: end; padding: 0; }
