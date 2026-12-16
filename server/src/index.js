@@ -134,11 +134,11 @@ app.post('/api/orders', optionalAuth, asyncRoute(async (req, res) => {
   const order = await Order.create({ orderNumber, customer: customer._id, items: orderItems, total, source: isStaff ? (req.body.source || 'phone') : 'online', orderType, deliveryAddress: req.body.deliveryAddress || customer.address, paymentMethod: isStaff ? (req.body.paymentMethod || 'unpaid') : 'unpaid', paymentStatus: isStaff ? (req.body.paymentStatus || 'unpaid') : 'unpaid', notes: req.body.notes || '' });
   res.status(201).json(await order.populate('customer'));
 }));
-const KITCHEN_STATUSES = ['preparing', 'ready'];
+const KITCHEN_STATUSES = ['confirmed', 'completed'];
 app.patch('/api/orders/:id/status', staff, asyncRoute(async (req, res) => {
   const allowed = ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'];
   if (!allowed.includes(req.body.status)) return res.status(400).json({ message: 'Invalid order status.' });
-  if (req.user.role === 'kitchen' && !KITCHEN_STATUSES.includes(req.body.status)) return res.status(403).json({ message: 'The kitchen can only mark orders as preparing or ready.' });
+  if (req.user.role === 'kitchen' && !KITCHEN_STATUSES.includes(req.body.status)) return res.status(403).json({ message: 'The kitchen can only mark orders as confirmed or completed.' });
   const order = await Order.findByIdAndUpdate(req.params.id, { status: req.body.status }, { returnDocument: 'after' }).populate('customer');
   if (!order) return res.status(404).json({ message: 'Order not found.' });
   res.json(forRole(order, req.user));

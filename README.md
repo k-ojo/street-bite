@@ -28,7 +28,7 @@ Set `JWT_SECRET` (32+ characters), `OWNER_USERNAME` and `OWNER_PASSWORD` (8+ cha
 | | Owner | Cashier | Kitchen |
 |---|---|---|---|
 | See orders | yes | yes | yes (no phone, address or payment details) |
-| Change order status | all statuses | all statuses | preparing / ready only |
+| Change order status | all statuses | all statuses | confirmed / completed only |
 | Create orders, record payment | yes | yes | no |
 | Overview numbers, customers | yes | yes | no |
 | Add, edit, remove menu items | yes | no | no |

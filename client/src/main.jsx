@@ -51,7 +51,7 @@ let onSessionEnded = () => {};
 const ROLES = {
   owner: { pages: ['dashboard', 'orders', 'menu', 'customers', 'team'], desk: true, statuses: ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'] },
   cashier: { pages: ['dashboard', 'orders', 'customers'], desk: true, statuses: ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'] },
-  kitchen: { pages: ['orders'], desk: false, statuses: ['preparing', 'ready'] }
+  kitchen: { pages: ['orders'], desk: false, statuses: ['confirmed', 'completed'] }
 };
 async function request(path, options = {}) {
   const token = auth.get();
@@ -146,7 +146,7 @@ function MenuTags({ items, cart, onAdd }) {
   </>;
 }
 function Stat({icon:Icon,label,value,note,hot}) { return <div className={`stat${hot?' hot':''}`}><div className="stat-top"><span>{label}</span><Icon size={18}/></div><strong>{value}</strong><small>{note}</small></div>; }
-const NEXT = { pending: { to: 'confirmed', label: 'Confirm' }, confirmed: { to: 'preparing', label: 'Start cooking' }, preparing: { to: 'ready', label: 'Mark ready' }, ready: { to: 'completed', label: 'Complete' } };
+const NEXT = { pending: { to: 'confirmed', label: 'Confirm' }, confirmed: { to: 'completed', label: 'Complete' }, preparing: { to: 'completed', label: 'Complete' }, ready: { to: 'completed', label: 'Complete' } };
 function OrderTable({orders,updateStatus,statuses}) { if(!orders.length)return <div className="empty"><ClipboardList size={30}/><b>No orders yet</b><span>New orders will appear here.</span></div>; return <div className="table-wrap"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>ITEMS</th><th>TOTAL</th><th>CHANNEL</th><th>STATUS</th><th className="act">UPDATE</th></tr></thead><tbody>{orders.map(o=><tr key={o._id}><td><b>{o.orderNumber}</b><small>{new Date(o.createdAt).toLocaleString()}</small></td><td><b>{o.customer?.name}</b><small>{o.customer?.phone}</small></td><td>{o.items.map(i=>`${i.quantity}× ${i.name}`).join(', ')}</td><td><b>{money(o.total)}</b></td><td><span className="channel"><Phone size={13}/>{o.source}</span></td><td><span className={`status ${o.status}`}>{o.status}</span></td><td className="act"><div className="act-in"><select value={o.status} onChange={e=>updateStatus(o._id,e.target.value)}>{[...new Set([o.status,...statuses])].map(s=><option key={s} disabled={!statuses.includes(s)}>{s}</option>)}</select>{NEXT[o.status]&&statuses.includes(NEXT[o.status].to)&&<button className="next-btn" onClick={()=>updateStatus(o._id,NEXT[o.status].to)}>{NEXT[o.status].label}</button>}</div></td></tr>)}</tbody></table></div>; }
 
 createRoot(document.getElementById('root')).render(<App/>);
