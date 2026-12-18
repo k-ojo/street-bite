@@ -284,6 +284,7 @@ input, select, textarea { outline-color: var(--red); }
 .next-btn.alt:hover { background: #f1e2cc; }
 .pay-modal { width: min(440px, 100%); }
 .pay-total { font: 500 30px var(--mono); margin: 0 0 14px; }
+.test-note { margin: 0 0 14px; padding: 10px 12px; border: 2px dashed var(--red); border-radius: 4px; font: 500 12px/1.55 var(--mono); color: var(--red-deep); }
 .pay-wait { display: flex; gap: 12px; align-items: center; margin: 0; font: 500 13px/1.5 var(--mono); }
 .spinner { flex: none; width: 18px; height: 18px; border: 3px solid #d9c7ae; border-top-color: var(--red); border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
