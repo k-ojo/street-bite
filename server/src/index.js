@@ -16,6 +16,8 @@ const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next))
 const staff = requireRole('owner', 'cashier', 'kitchen');
 const frontDesk = requireRole('owner', 'cashier');   // takes orders, payments and customers
 const ownerOnly = requireRole('owner');
+// Paystack Ghana expects local format (0551234987). Accept +233 / 233 numbers too.
+const momoPhone = value => { const d = String(value || '').replace(/\D/g, ''); return d.startsWith('233') && d.length === 12 ? `0${d.slice(3)}` : d; };
 const cleanPhone = value => String(value || '').trim().replace(/[()\s-]/g, '');
 // Paystack needs an email on every payment. Customers may skip it, so fall back to a placeholder address.
 const fallbackEmail = phone => `${String(phone).replace(/\D/g, '') || 'customer'}@${process.env.PAYSTACK_FALLBACK_EMAIL_DOMAIN || 'example.com'}`;
@@ -36,7 +38,7 @@ async function settleTransaction(txn) {
 const publicPaymentView = o => o && ({ orderNumber: o.orderNumber, status: o.status, paymentStatus: o.paymentStatus });
 const latestReference = o => o.paymentReferences[o.paymentReferences.length - 1];
 
-app.get('/api/config', (req, res) => res.json({ paymentsEnabled: paymentsEnabled() }));
+app.get('/api/config', (req, res) => res.json({ paymentsEnabled: paymentsEnabled(), testMode: String(process.env.PAYSTACK_SECRET_KEY || '').startsWith('sk_test_') }));
 
 // ---------- Authentication ----------
 app.post('/api/auth/login', asyncRoute(async (req, res) => {
@@ -198,12 +200,13 @@ app.post('/api/orders/:id/pay', frontDesk, needPayments, asyncRoute(async (req, 
   if (!order) return res.status(404).json({ message: 'Order not found.' });
   if (order.paymentStatus === 'paid') return res.status(400).json({ message: 'This order is already paid.' });
   if (order.status === 'cancelled' || order.status === 'completed') return res.status(400).json({ message: 'This order is closed.' });
-  const provider = String(req.body.provider || ''), phone = cleanPhone(req.body.phone || order.customer.phone);
+  const provider = String(req.body.provider || ''), phone = momoPhone(req.body.phone || order.customer.phone);
   if (!PROVIDERS.includes(provider)) return res.status(400).json({ message: 'Choose the customer\'s mobile money network.' });
-  if (!/^\+?\d{9,15}$/.test(phone)) return res.status(400).json({ message: 'Enter a valid mobile money number.' });
+  if (!/^\d{9,15}$/.test(phone)) return res.status(400).json({ message: 'Enter a valid mobile money number.' });
   const reference = newReference(order.orderNumber);
   await Order.updateOne({ _id: order._id }, { $push: { paymentReferences: reference } });
   const charge = await chargeMobileMoney({ email: fallbackEmail(order.customer.phone), total: order.total, reference, phone, provider, orderNumber: order.orderNumber });
+  console.log(`Paystack charge ${reference}: ${charge.status}${charge.display_text ? ' - ' + charge.display_text : ''}`);
   if (charge.status === 'success') await settleTransaction({ ...charge, reference });
   res.json({ status: charge.status, message: charge.display_text || (charge.status === 'send_otp' ? 'Enter the code the customer received.' : 'Prompt sent. Ask the customer to approve it on their phone.') });
 }));
