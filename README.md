@@ -36,6 +36,26 @@ Set `JWT_SECRET` (32+ characters), `OWNER_USERNAME` and `OWNER_PASSWORD` (8+ cha
 
 The server enforces every rule. The screen only hides what a role cannot use. Customers place orders from `/order` without an account (always recorded as online and unpaid).
 
+## Payments (Paystack)
+
+Set `PAYSTACK_SECRET_KEY` in `server/.env` (start with the **test** key, `sk_test_...`) and restart. Amounts are charged in GHS.
+
+| Who places the order | What happens |
+|---|---|
+| Customer on `/order` | The order is saved as **pending** and the customer goes to Paystack checkout (Mobile Money or card). When Paystack confirms the payment, the order becomes **confirmed**. |
+| Staff, "Send a Mobile Money prompt" | The order is saved as pending and a Mobile Money prompt goes to the customer's phone. It becomes confirmed when the customer approves. |
+| Staff, "Paid in cash" | Paid and confirmed straight away. |
+| Staff, "Pay later" | Stays **pending**. In the Orders list use **Ask to pay** or **Cash received** later. |
+
+The kitchen only sees **Complete** on confirmed (paid) orders. Staff can still pick a status by hand.
+
+How payments are trusted: the server never believes the browser or the webhook body. It asks Paystack directly whether the reference was paid, for the right amount in GHS, and only then confirms the order.
+
+- **Webhook (recommended once deployed):** in the Paystack dashboard set the webhook URL to `https://YOUR-DOMAIN/api/payments/webhook`. It needs a public address, so it won't reach `localhost`.
+- **On localhost** it still works: the customer's return from checkout, and the staff screen's checking every few seconds, confirm the payment without a webhook.
+- Test mode uses Paystack's test Mobile Money numbers and cards (see Paystack's documentation). No real money moves.
+- Money received but order not confirmed (for example a payment for the wrong amount) is logged on the server and left pending for staff to resolve. Refunds are done from the Paystack dashboard.
+
 Known limits: the session token is kept in browser storage, failed-login limiting is in memory (resets on restart, one server only), and public order placement has no rate limit yet.
 
 ## Requirements

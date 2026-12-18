@@ -26,6 +26,8 @@ const orderSchema = new mongoose.Schema({
   paymentMethod: { type: String, enum: ['cash', 'momo', 'card', 'unpaid'], default: 'unpaid' },
   paymentStatus: { type: String, enum: ['unpaid', 'paid'], default: 'unpaid' },
   status: { type: String, enum: ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'], default: 'pending' },
+  paymentReferences: { type: [String], index: true },  // every Paystack attempt for this order
+  paidAt: { type: Date },
   notes: { type: String, default: '' },
   total: { type: Number, required: true, min: 0 }
 }, { timestamps: true });
