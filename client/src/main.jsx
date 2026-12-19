@@ -94,7 +94,17 @@ function App() {
   };
   useEffect(() => { onSessionEnded = () => { setUser(null); setOrders([]); setCustomers([]); setSummary({}); setLoginNotice('Your session ended. Please sign in again.'); }; });
   useEffect(() => { const t = auth.get(); if (!t) return; request('/auth/me').then(r => setUser(r.user)).catch(() => auth.set(null)).finally(() => setReady(true)); }, []);
-  useEffect(() => { if (user && new URLSearchParams(location.search).get('newPhoneOrder') === '1' && ROLES[user.role].desk) { setForm(f => ({ ...f, source: 'phone' })); setShowCreate(true); } }, [user]);
+  // The Android call helper opens /?newPhoneOrder=1&phone=<caller>. Pre-fill the number, and the name and
+  // address too when the caller is an existing customer (matched on the last 9 digits).
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!user || params.get('newPhoneOrder') !== '1' || !ROLES[user.role].desk) return;
+    const digits = String(params.get('phone') || '').replace(/\D/g, ''), local = digits.startsWith('233') && digits.length === 12 ? `0${digits.slice(3)}` : digits;
+    history.replaceState(null, '', '/');
+    const open = known => { setForm(f => ({ ...f, source: 'phone', phone: local || f.phone, name: known?.name || f.name, address: known?.address || f.address })); setShowCreate(true); };
+    if (!local) return open();
+    request('/customers').then(list => open(list.find(c => String(c.phone).replace(/\D/g, '').slice(-9) === local.slice(-9)))).catch(() => open());
+  }, [user]);
   useEffect(() => { refresh(); const timer = setInterval(refresh, 15000); return () => clearInterval(timer); }, [user]);
   useEffect(() => { request('/config').then(c => { setConfig(c); if (c.paymentsEnabled) setForm(f => ({ ...f, paymentMethod: f.paymentMethod === 'unpaid' ? 'prompt' : f.paymentMethod })); }).catch(() => {}); }, []);
   // The customer comes back from Paystack checkout to /order?reference=...; ask the server what happened.
