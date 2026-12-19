@@ -135,8 +135,10 @@ app.get('/api/orders/:id', staff, asyncRoute(async (req, res) => {
 // Public: customers place orders from /order without an account. Anonymous orders are always
 // "online" and "unpaid"; only owner and cashier can choose the channel and payment details.
 app.post('/api/orders', optionalAuth, asyncRoute(async (req, res) => {
-  if (req.user && !['owner', 'cashier'].includes(req.user.role)) return res.status(403).json({ message: 'Your role is not allowed to do that.' });
-  const isStaff = Boolean(req.user);
+  // An order sent as source "online" is always treated as a customer order (pending, unpaid, Paystack checkout),
+  // even if the browser also holds a staff login. Only the staff order form sends phone or walk-in.
+  const isStaff = Boolean(req.user) && req.body.source !== 'online';
+  if (isStaff && !['owner', 'cashier'].includes(req.user.role)) return res.status(403).json({ message: 'Your role is not allowed to do that.' });
   const { customer: customerInput, items, orderType = 'pickup' } = req.body;
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(customerInput?.email || '').trim()) ? customerInput.email.trim() : '';
   if (!customerInput?.name?.trim() || !cleanPhone(customerInput.phone)) return res.status(400).json({ message: 'Customer name and phone are required.' });
