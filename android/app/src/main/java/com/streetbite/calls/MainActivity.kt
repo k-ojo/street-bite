@@ -16,13 +16,17 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
+// Where the StreetBite web app runs. Emulator: http://10.0.2.2:5173. Real phone: your computer's address
+// (for example http://192.168.1.20:5173) or the deployed https:// address.
+private const val BASE_URL = "http://10.0.2.2:5173"
+
 class MainActivity : Activity() {
     private val requestCode = 41
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createChannel()
         if (intent?.data?.scheme == "streetbite") {
-            openOrderPage()
+            openOrderPage(intent?.data?.getQueryParameter("phone"))
             return
         }
         val root = LinearLayout(this).apply {
@@ -34,7 +38,7 @@ class MainActivity : Activity() {
             textSize = 24f
         })
         root.addView(TextView(this).apply {
-            text = "This companion detects completed mobile calls. It does not record audio or read your call history."
+            text = "This companion detects completed mobile calls and reads the caller's number so the order form is pre-filled. It does not record audio, and it does not store or upload your call history."
             textSize = 16f
             setPadding(0, 24, 0, 24)
         })
@@ -58,6 +62,7 @@ class MainActivity : Activity() {
     private fun requestNeededPermissions() {
         val needed = mutableListOf<String>()
         if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.READ_PHONE_STATE)
+        if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.READ_CALL_LOG)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.POST_NOTIFICATIONS)
         if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), requestCode)
         else Toast.makeText(this, "StreetBite call notifications are enabled.", Toast.LENGTH_SHORT).show()
@@ -71,8 +76,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openOrderPage() {
-        val url = Uri.parse("http://10.0.2.2:5173/?newPhoneOrder=1") // Emulator host; replace for a physical device
+    private fun openOrderPage(phone: String? = null) {
+        val url = Uri.parse("$BASE_URL/").buildUpon().appendQueryParameter("newPhoneOrder", "1").apply { if (!phone.isNullOrBlank()) appendQueryParameter("phone", phone) }.build()
         val browser = Intent(Intent.ACTION_VIEW, url)
         startActivity(browser)
         finish()

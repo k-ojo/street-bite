@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android only reveals the caller's number to apps holding this permission. It is used to pre-fill the order form. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <application android:allowBackup="false" android:label="StreetBite Calls" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

@@ -10,12 +10,12 @@ A restaurant order-management MVP with a customer ordering page and an Android c
 - Menu creation, availability toggle and deletion.
 - Customer directory (customers are created/updated when an order is placed).
 - Public customer ordering page at `/order`.
-- Android companion: detects a mobile call that reached `OFFHOOK` and then returns to `IDLE`; displays a notification with **Create order** and **No order** actions.
+- Android companion: detects a mobile call that reached `OFFHOOK` and then returns to `IDLE`; displays a notification with **Create order** and **No order** actions. For incoming calls it reads the caller's number and the order form opens pre-filled with it (and with the name and address when the number matches a saved customer).
 
 ## Important scope and limitations
 
 - No audio recording, microphone access or call-log permission is used.
-- This Android companion does not retrieve the caller's phone number. Staff enter the customer's number manually.
+- Reading the caller's number needs Android's **Call log** permission (the app asks for it, together with Phone and Notifications). Google Play restricts that permission, so install the APK directly on the restaurant's phones instead of publishing it. Withheld numbers, outgoing calls and app calls such as WhatsApp have no number to read; staff type it in. The number travels to the web app in the page address, so it can appear in that browser's history.
 - The call integration is for cellular/mobile telephony calls, not WhatsApp or other VoIP calls.
 - Android background delivery varies by manufacturer and OS version. Validate on the actual target phones. This is a prototype integration, not a guarantee of delivery on every device.
 - Staff sign in with a username and password. The customer page at `/order` stays public. There is no online payment gateway, SMS/WhatsApp messaging, printer integration, stock management or cloud deployment. Before going public, add HTTPS, backups and privacy controls, and review the limits listed under Staff accounts and roles.
