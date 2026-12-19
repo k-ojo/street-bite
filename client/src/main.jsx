@@ -54,7 +54,7 @@ const ROLES = {
   kitchen: { pages: ['orders'], desk: false, statuses: ['completed'] }
 };
 async function request(path, options = {}) {
-  const token = auth.get();
+  const token = options.anonymous ? null : auth.get(); // customer orders never carry a staff login
   const response = await fetch(`${API}${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) } });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401 && token && path !== '/auth/login') { auth.set(null); onSessionEnded(); }
@@ -113,7 +113,7 @@ function App() {
   const markCashPaid = async o => { try { await request(`/orders/${o._id}/payment`, { method: 'PATCH', body: JSON.stringify({ paymentStatus: 'paid', paymentMethod: 'cash' }) }); setNotice(`Order ${o.orderNumber} paid in cash and confirmed.`); await refresh(); } catch (e) { setNotice(e.message); } };
   const startPhoneOrder = () => { setForm(f => ({ ...f, source: 'phone' })); setShowCreate(true); };
   const shopTotal = useMemo(() => total(shopCart), [shopCart, menu]);
-  const submitShopOrder = async e => { e.preventDefault(); try { const result = await request('/orders', { method: 'POST', body: JSON.stringify({ customer: shopCustomer, items: shopCart, orderType: shopCustomer.orderType, deliveryAddress: shopCustomer.address, source: 'online' }) }); setShopCart([]); setShopCustomer({ name: '', phone: '', email: '', address: '', orderType: 'pickup' }); if (result.paymentUrl) { setNotice('Taking you to secure payment…'); location.href = result.paymentUrl; return; } setNotice(result.paymentError || `Thank you! Your order ${result.orderNumber} has been received. The restaurant will contact you about payment.`); } catch (e2) { setNotice(e2.message); } };
+  const submitShopOrder = async e => { e.preventDefault(); try { const result = await request('/orders', { anonymous: true, method: 'POST', body: JSON.stringify({ customer: shopCustomer, items: shopCart, orderType: shopCustomer.orderType, deliveryAddress: shopCustomer.address, source: 'online' }) }); setShopCart([]); setShopCustomer({ name: '', phone: '', email: '', address: '', orderType: 'pickup' }); if (result.paymentUrl) { setNotice('Taking you to secure payment…'); location.href = result.paymentUrl; return; } setNotice(result.paymentError || `Thank you! Your order ${result.orderNumber} has been received. The restaurant will contact you about payment.`); } catch (e2) { setNotice(e2.message); } };
   const addShopItem = id => setShopCart(c => { const x = c.find(i => i.menuItem === id); return x ? c.map(i => i.menuItem === id ? { ...i, quantity: i.quantity + 1 } : i) : [...c, { menuItem: id, quantity: 1 }]; });
   const allNav = [{ id: 'dashboard', label: 'Overview', icon: LayoutDashboard }, { id: 'orders', label: 'Orders', icon: ClipboardList }, { id: 'menu', label: 'Menu', icon: Utensils }, { id: 'customers', label: 'Customers', icon: Users }, { id: 'team', label: 'Team', icon: ShieldCheck }];
   const nav = role ? allNav.filter(n => role.pages.includes(n.id)) : [];
