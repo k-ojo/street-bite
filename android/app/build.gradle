@@ -13,6 +13,15 @@ android {
         versionCode 1
         versionName '1.0'
     }
+    // Java and Kotlin must target the same Java version. Without this the Java side defaults to 8
+    // while Kotlin follows the JDK running Gradle, and the build stops with "Inconsistent JVM-target".
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
 }
 
 dependencies {
