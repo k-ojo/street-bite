@@ -265,4 +265,4 @@ const port = process.env.PORT || 5000;
 await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/streetbite');
 await User.init();
 await bootstrapOwner();
-app.listen(port, () => console.log(`StreetBite API listening on http://localhost:${port}`));
+app.listen(port, '0.0.0.0', () => console.log(`StreetBite API listening on http://localhost:${port}`));
