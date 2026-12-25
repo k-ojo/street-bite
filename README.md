@@ -46,6 +46,17 @@ Set `PAYSTACK_SECRET_KEY` in `server/.env` (start with the **test** key, `sk_tes
 | Staff, "Send a Mobile Money prompt" | The order is saved as pending and a Mobile Money prompt goes to the customer's phone. It becomes confirmed when the customer approves. |
 | Staff, "Paid in cash" | Paid and confirmed straight away. |
 | Staff, "Pay later" | Stays **pending**. In the Orders list use **Ask to pay** or **Cash received** later. |
+| Staff, "Part in cash now, the rest by Mobile Money" | The cash typed in is recorded and confirms the order. The Mobile Money prompt then opens for the balance. |
+
+**Part payments.** A customer can pay in more than one go, for example part by Mobile Money and the rest in cash, or the other way round. Each order keeps a list of every amount received, so it always shows what is paid and what is still owed.
+
+- **Ask to pay** has an amount box (it starts at the balance). Lower it to charge only part by Mobile Money.
+- **Cash received** also has an amount box. Type less than the balance to record part cash.
+- After a part payment the order shows `paid 50.00 / owes 81.00`, and its status note reads **part paid**. When the balance reaches zero it reads **paid · cash + momo**.
+- Receiving any money confirms a pending order (a deposit counts). If you would rather wait for the full amount, set `CONFIRM_ON_PART_PAYMENT` to `false` near the top of the payments section in `server/src/index.js`.
+- A Paystack payment is checked against the amount that was asked for in that prompt, not the order total.
+- An order can still be paid in cash after it is completed (pay on delivery). The Mobile Money prompt is blocked once an order is completed or cancelled.
+- The kitchen never sees payment amounts or balances.
 
 The kitchen only sees **Complete** on confirmed (paid) orders. Staff can still pick a status by hand.
 

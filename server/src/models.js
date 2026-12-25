@@ -23,8 +23,12 @@ const orderSchema = new mongoose.Schema({
   items: [{ menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem' }, name: String, unitPrice: Number, quantity: Number, notes: String }],
   orderType: { type: String, enum: ['pickup', 'delivery'], default: 'pickup' },
   deliveryAddress: { type: String, default: '' },
-  paymentMethod: { type: String, enum: ['cash', 'momo', 'card', 'unpaid'], default: 'unpaid' },
-  paymentStatus: { type: String, enum: ['unpaid', 'paid'], default: 'unpaid' },
+  paymentMethod: { type: String, enum: ['cash', 'momo', 'card', 'split', 'unpaid'], default: 'unpaid' }, // 'split' = more than one method
+  paymentStatus: { type: String, enum: ['unpaid', 'partial', 'paid'], default: 'unpaid' },
+  // Every amount actually received, in GHS. An order can be paid in several parts (part MoMo, part cash).
+  payments: { type: [{ method: { type: String, enum: ['cash', 'momo', 'card'], required: true }, amount: { type: Number, required: true, min: 0 }, reference: String, at: { type: Date, default: Date.now }, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' } }], default: [] },
+  // Amount asked for in each Paystack attempt, so a part-payment is checked against what was requested, not the full total.
+  paymentAttempts: { type: [{ reference: String, amount: Number }], default: [] },
   status: { type: String, enum: ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'], default: 'pending' },
   paymentReferences: { type: [String], index: true },  // every Paystack attempt for this order
   paidAt: { type: Date },

@@ -24,16 +24,53 @@ const fallbackEmail = phone => `${String(phone).replace(/\D/g, '') || 'customer'
 const clientOrigin = () => (process.env.CLIENT_ORIGIN?.split(',')[0] || 'http://localhost:5173').replace(/\/$/, '');
 const PAID_METHOD = { mobile_money: 'momo', card: 'card', bank: 'card', ussd: 'momo' };
 
-// Marks an order paid (and confirmed) once Paystack itself says the money arrived, for the right amount.
-// Safe to call many times: webhook, return-from-checkout and polling can all land here.
+// ---------- Payments ledger ----------
+// An order can be paid in several parts (for example part Mobile Money, the rest in cash). Every amount
+// received is one entry in order.payments; the order's payment fields are always worked out from that list.
+// Orders paid before this existed have no entries, so a "paid" order with an empty list counts as fully paid.
+const paidCents = o => o.payments?.length ? o.payments.reduce((sum, p) => sum + pesewas(p.amount), 0) : (o.paymentStatus === 'paid' ? pesewas(o.total) : 0);
+const balanceCents = o => Math.max(0, pesewas(o.total) - paidCents(o));
+// Receiving money for an order confirms it, even when only a part has been paid (a deposit). Set to false
+// to keep orders pending until they are paid in full.
+const CONFIRM_ON_PART_PAYMENT = true;
+
+// Works out paymentStatus, paymentMethod, paidAt and status from the ledger.
+async function syncPaymentState(orderId) {
+  const order = await Order.findById(orderId);
+  if (!order) return null;
+  const paid = paidCents(order), methods = [...new Set(order.payments.map(p => p.method))];
+  const full = order.payments.length > 0 && paid >= pesewas(order.total);
+  const update = { paymentStatus: full ? 'paid' : paid > 0 ? 'partial' : 'unpaid', paymentMethod: methods.length > 1 ? 'split' : (methods[0] || 'unpaid'), paidAt: full ? (order.paidAt || new Date()) : null };
+  if (order.status === 'pending' && order.payments.length > 0 && (full || CONFIRM_ON_PART_PAYMENT)) update.status = 'confirmed';
+  return Order.findByIdAndUpdate(orderId, update, { returnDocument: 'after' }).populate('customer');
+}
+// Adds one received payment. A Paystack reference is only ever recorded once, so the webhook, the
+// return-from-checkout page and the staff polling can all call this safely.
+async function recordPayment(orderId, { method, amount, reference, by }) {
+  const entry = { method, amount, at: new Date(), ...(reference ? { reference } : {}), ...(by ? { by } : {}) };
+  const filter = reference ? { _id: orderId, 'payments.reference': { $ne: reference } } : { _id: orderId };
+  await Order.findOneAndUpdate(filter, { $push: { payments: entry } }, { returnDocument: 'after' });
+  return syncPaymentState(orderId);
+}
+// Marks money received once Paystack itself says it arrived, for the amount that was asked for in that attempt.
 async function settleTransaction(txn) {
   const order = await Order.findOne({ paymentReferences: txn.reference });
   if (!order) return null;
-  if (txn.status !== 'success' || order.paymentStatus === 'paid') return order;
-  if (txn.currency !== 'GHS' || Number(txn.amount) !== pesewas(order.total)) { console.error(`Payment mismatch for ${order.orderNumber}: got ${txn.amount} ${txn.currency}`); return order; }
-  const paid = await Order.findOneAndUpdate({ _id: order._id, paymentStatus: { $ne: 'paid' } },
-    { paymentStatus: 'paid', paymentMethod: PAID_METHOD[txn.channel] || 'momo', paidAt: new Date(), ...(order.status === 'pending' ? { status: 'confirmed' } : {}) }, { returnDocument: 'after' });
-  return paid || await Order.findById(order._id);
+  if (txn.status !== 'success') return order;
+  if (!order.payments.length && order.paymentStatus === 'paid') return order; // paid before part payments existed
+  if (order.payments.some(p => p.reference === txn.reference)) return order;   // already counted
+  const asked = order.paymentAttempts.find(a => a.reference === txn.reference)?.amount ?? order.total;
+  if (txn.currency !== 'GHS' || Number(txn.amount) !== pesewas(asked)) { console.error(`Payment mismatch for ${order.orderNumber}: got ${txn.amount} ${txn.currency}`); return order; }
+  if (pesewas(asked) > balanceCents(order)) console.warn(`Order ${order.orderNumber} received more than its balance (GHS ${asked}). Check it.`);
+  return recordPayment(order._id, { method: PAID_METHOD[txn.channel] || 'momo', amount: asked, reference: txn.reference });
+}
+// Reads an amount typed by staff. Empty means "the whole balance". Returns { amount } or { error }.
+function readAmount(value, order) {
+  const balance = balanceCents(order);
+  if (value === undefined || value === null || value === '') return { amount: balance / 100 };
+  const cents = Math.round(Number(value) * 100);
+  if (!Number.isFinite(cents) || cents <= 0 || cents > balance) return { error: `Enter an amount from 0.01 up to the balance of GHS ${(balance / 100).toFixed(2)}.` };
+  return { amount: cents / 100 };
 }
 const publicPaymentView = o => o && ({ orderNumber: o.orderNumber, status: o.status, paymentStatus: o.paymentStatus });
 const latestReference = o => o.paymentReferences[o.paymentReferences.length - 1];
@@ -118,9 +155,10 @@ app.post('/api/customers', frontDesk, asyncRoute(async (req, res) => {
 
 // The kitchen only needs to know what to cook and for whom, not contact details or payment.
 const forRole = (order, user) => {
-  if (user.role !== 'kitchen') return order;
   const o = order.toObject();
-  return { ...o, customer: { _id: o.customer?._id, name: o.customer?.name }, deliveryAddress: undefined, paymentMethod: undefined, paymentStatus: undefined, paymentReferences: undefined, paidAt: undefined };
+  const full = { ...o, amountPaid: paidCents(o) / 100, balance: balanceCents(o) / 100 };
+  if (user.role !== 'kitchen') return full;
+  return { ...full, customer: { _id: o.customer?._id, name: o.customer?.name }, deliveryAddress: undefined, paymentMethod: undefined, paymentStatus: undefined, paymentReferences: undefined, paymentAttempts: undefined, payments: undefined, amountPaid: undefined, balance: undefined, paidAt: undefined };
 };
 app.get('/api/orders', staff, asyncRoute(async (req, res) => {
   const filter = req.query.status ? { status: String(req.query.status) } : {};
@@ -140,6 +178,8 @@ app.post('/api/orders', optionalAuth, asyncRoute(async (req, res) => {
   const isStaff = Boolean(req.user) && req.body.source !== 'online';
   if (isStaff && !['owner', 'cashier'].includes(req.user.role)) return res.status(403).json({ message: 'Your role is not allowed to do that.' });
   const { customer: customerInput, items, orderType = 'pickup' } = req.body;
+  // Staff can take part of the money in cash right away ("split") and collect the rest by Mobile Money.
+  const splitCash = isStaff && req.body.paymentMethod === 'split' ? Math.round(Number(req.body.cashAmount) * 100) : 0;
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(customerInput?.email || '').trim()) ? customerInput.email.trim() : '';
   if (!customerInput?.name?.trim() || !cleanPhone(customerInput.phone)) return res.status(400).json({ message: 'Customer name and phone are required.' });
   if (!Array.isArray(items) || items.length === 0 || items.length > 50) return res.status(400).json({ message: 'Add between 1 and 50 items.' });
@@ -156,11 +196,14 @@ app.post('/api/orders', optionalAuth, asyncRoute(async (req, res) => {
     orderItems.push({ menuItem: product._id, name: product.name, unitPrice: product.price, quantity, notes: line.notes || '' });
   }
   const total = orderItems.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  if (isStaff && req.body.paymentMethod === 'split' && !(splitCash > 0 && splitCash < pesewas(total))) return res.status(400).json({ message: `Cash received must be more than 0 and less than the order total of GHS ${total.toFixed(2)}.` });
   const orderNumber = `SB-${Date.now().toString().slice(-8)}`;
   // Staff choose how the customer pays: 'cash' (paid and confirmed now) or anything else (stays pending).
   // Customers on /order always start pending and unpaid; paying online is what confirms their order.
   const cash = isStaff && req.body.paymentMethod === 'cash';
-  const order = await Order.create({ orderNumber, customer: customer._id, items: orderItems, total, source: isStaff ? (req.body.source || 'phone') : 'online', orderType, deliveryAddress: req.body.deliveryAddress || customer.address, paymentMethod: cash ? 'cash' : 'unpaid', paymentStatus: cash ? 'paid' : 'unpaid', status: cash ? 'confirmed' : 'pending', paidAt: cash ? new Date() : undefined, notes: req.body.notes || '' });
+  let order = await Order.create({ orderNumber, customer: customer._id, items: orderItems, total, source: isStaff ? (req.body.source || 'phone') : 'online', orderType, deliveryAddress: req.body.deliveryAddress || customer.address, paymentMethod: 'unpaid', paymentStatus: 'unpaid', status: 'pending', notes: req.body.notes || '' });
+  if (cash) order = await recordPayment(order._id, { method: 'cash', amount: total, by: req.user._id });
+  else if (splitCash > 0) order = await recordPayment(order._id, { method: 'cash', amount: splitCash / 100, by: req.user._id });
   let paymentUrl = null, paymentError = null;
   if (!isStaff && paymentsEnabled()) {
     try {
@@ -170,7 +213,7 @@ app.post('/api/orders', optionalAuth, asyncRoute(async (req, res) => {
       paymentUrl = checkout.authorization_url;
     } catch (e) { console.error('Paystack initialize failed:', e.message); paymentError = 'We saved your order but could not start the payment. The restaurant will contact you.'; }
   }
-  res.status(201).json({ ...(await order.populate('customer')).toObject(), paymentUrl, paymentError });
+  res.status(201).json({ ...forRole(await order.populate('customer'), req.user || {}), paymentUrl, paymentError });
 }));
 const KITCHEN_STATUSES = ['completed'];
 app.patch('/api/orders/:id/status', staff, asyncRoute(async (req, res) => {
@@ -183,14 +226,23 @@ app.patch('/api/orders/:id/status', staff, asyncRoute(async (req, res) => {
   if (!order) return res.status(404).json({ message: 'Order not found.' });
   res.json(forRole(order, req.user));
 }));
-// Cash received at the counter or by phone. Marking an order paid also confirms it.
+// Money received at the counter or by phone (cash by default). Send an amount to take only part of the
+// balance; leave it out to take all of it. Receiving money confirms a pending order.
+// { paymentStatus: 'unpaid' } removes the payments typed in by hand, as a correction. Paystack payments stay.
 app.patch('/api/orders/:id/payment', frontDesk, asyncRoute(async (req, res) => {
   if (!['paid', 'unpaid'].includes(req.body.paymentStatus)) return res.status(400).json({ message: 'Invalid payment status.' });
   const existing = await Order.findById(req.params.id);
   if (!existing) return res.status(404).json({ message: 'Order not found.' });
-  const paid = req.body.paymentStatus === 'paid';
-  const update = paid ? { paymentStatus: 'paid', paymentMethod: ['cash', 'momo', 'card'].includes(req.body.paymentMethod) ? req.body.paymentMethod : 'cash', paidAt: new Date(), ...(existing.status === 'pending' ? { status: 'confirmed' } : {}) } : { paymentStatus: 'unpaid', paymentMethod: 'unpaid', paidAt: null };
-  res.json(await Order.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' }).populate('customer'));
+  if (req.body.paymentStatus === 'unpaid') {
+    await Order.updateOne({ _id: existing._id }, { $pull: { payments: { reference: { $exists: false } } } });
+    return res.json(forRole(await syncPaymentState(existing._id), req.user));
+  }
+  if (existing.status === 'cancelled') return res.status(400).json({ message: 'This order is cancelled.' });
+  if (balanceCents(existing) <= 0) return res.status(400).json({ message: 'This order is already paid in full.' });
+  const { amount, error } = readAmount(req.body.amount, existing);
+  if (error) return res.status(400).json({ message: error });
+  const method = ['cash', 'momo', 'card'].includes(req.body.paymentMethod) ? req.body.paymentMethod : 'cash';
+  res.json(forRole(await recordPayment(existing._id, { method, amount, by: req.user._id }), req.user));
 }));
 
 // ---------- Paystack ----------
@@ -200,14 +252,16 @@ const needPayments = (req, res, next) => paymentsEnabled() ? next() : res.status
 app.post('/api/orders/:id/pay', frontDesk, needPayments, asyncRoute(async (req, res) => {
   const order = await Order.findById(req.params.id).populate('customer');
   if (!order) return res.status(404).json({ message: 'Order not found.' });
-  if (order.paymentStatus === 'paid') return res.status(400).json({ message: 'This order is already paid.' });
+  if (balanceCents(order) <= 0) return res.status(400).json({ message: 'This order is already paid in full.' });
   if (order.status === 'cancelled' || order.status === 'completed') return res.status(400).json({ message: 'This order is closed.' });
   const provider = String(req.body.provider || ''), phone = momoPhone(req.body.phone || order.customer.phone);
   if (!PROVIDERS.includes(provider)) return res.status(400).json({ message: 'Choose the customer\'s mobile money network.' });
   if (!/^\d{9,15}$/.test(phone)) return res.status(400).json({ message: 'Enter a valid mobile money number.' });
+  const { amount, error } = readAmount(req.body.amount, order); // part of the balance, or all of it
+  if (error) return res.status(400).json({ message: error });
   const reference = newReference(order.orderNumber);
-  await Order.updateOne({ _id: order._id }, { $push: { paymentReferences: reference } });
-  const charge = await chargeMobileMoney({ email: fallbackEmail(order.customer.phone), total: order.total, reference, phone, provider, orderNumber: order.orderNumber });
+  await Order.updateOne({ _id: order._id }, { $push: { paymentReferences: reference, paymentAttempts: { reference, amount } } });
+  const charge = await chargeMobileMoney({ email: fallbackEmail(order.customer.phone), total: amount, reference, phone, provider, orderNumber: order.orderNumber });
   console.log(`Paystack charge ${reference}: ${charge.status}${charge.display_text ? ' - ' + charge.display_text : ''}`);
   if (charge.status === 'success') await settleTransaction({ ...charge, reference });
   res.json({ status: charge.status, message: charge.display_text || (charge.status === 'send_otp' ? 'Enter the code the customer received.' : 'Prompt sent. Ask the customer to approve it on their phone.') });
@@ -223,11 +277,13 @@ app.post('/api/orders/:id/pay/otp', frontDesk, needPayments, asyncRoute(async (r
 app.post('/api/orders/:id/payment/check', frontDesk, needPayments, asyncRoute(async (req, res) => {
   let order = await Order.findById(req.params.id);
   if (!order) return res.status(404).json({ message: 'Order not found.' });
-  if (order.paymentStatus !== 'paid' && order.paymentReferences.length) {
-    try { order = await settleTransaction(await verifyTransaction(latestReference(order))) || order; }
+  const reference = order.paymentReferences.length ? latestReference(order) : null;
+  if (reference && !order.payments.some(p => p.reference === reference) && balanceCents(order) > 0) {
+    try { order = await settleTransaction(await verifyTransaction(reference)) || order; }
     catch (e) { if (e.status !== 404) throw e; } // Paystack has no record until the customer starts approving
   }
-  res.json({ status: order.status, paymentStatus: order.paymentStatus });
+  // "settled" means the latest prompt's money has arrived (the order may still owe a balance).
+  res.json({ status: order.status, paymentStatus: order.paymentStatus, settled: Boolean(reference) && order.payments.some(p => p.reference === reference), amountPaid: paidCents(order) / 100, balance: balanceCents(order) / 100 });
 }));
 // Public: the customer's browser comes back from Paystack checkout with ?reference=...
 app.get('/api/payments/verify', limit('verify', 30, 10 * 60 * 1000), needPayments, asyncRoute(async (req, res) => {
