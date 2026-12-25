@@ -212,6 +212,7 @@ input, select, textarea { outline-color: var(--red); }
 .section-heading h2 { font: 400 38px/1 var(--type); margin: 0 0 20px; }
 .chips { display: flex; gap: 10px; overflow-x: auto; margin: 0 0 26px; padding: 4px 4px 6px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
+.order-filter { margin: 4px 0 14px; flex-wrap: wrap; overflow: visible; }
 .chips button { flex: none; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); border-radius: 4px; padding: 0 14px; min-height: 40px; font: 400 16px var(--type); }
 .chips button.on { color: var(--red); border-color: var(--red); outline: 2px solid var(--red); outline-offset: -6px; transform: rotate(-2deg); }
 
