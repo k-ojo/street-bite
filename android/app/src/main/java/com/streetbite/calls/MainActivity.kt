@@ -11,10 +11,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 // Where the StreetBite web app runs. Emulator: http://10.0.2.2:5173. Real phone: your computer's address
 // (for example http://192.168.1.20:5173) or the deployed https:// address.
@@ -22,6 +21,7 @@ private const val BASE_URL = "https://street-bite-iota.vercel.app"
 
 class MainActivity : Activity() {
     private val requestCode = 41
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createChannel()
@@ -29,34 +29,45 @@ class MainActivity : Activity() {
             openOrderPage(intent?.data?.getQueryParameter("phone"))
             return
         }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 72, 48, 48)
+        setContentView(R.layout.activity_main)
+        findViewById<Button>(R.id.btn_allow).setOnClickListener { requestNeededPermissions() }
+        findViewById<Button>(R.id.btn_dashboard).setOnClickListener { openOrderPage() }
+        findViewById<Button>(R.id.btn_settings).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
-        root.addView(TextView(this).apply {
-            text = "StreetBite call helper"
-            textSize = 24f
-        })
-        root.addView(TextView(this).apply {
-            text = "This companion detects completed mobile calls and reads the caller's number so the order form is pre-filled. It does not record audio, and it does not store or upload your call history."
-            textSize = 16f
-            setPadding(0, 24, 0, 24)
-        })
-        root.addView(Button(this).apply {
-            text = "Grant required permissions"
-            setOnClickListener { requestNeededPermissions() }
-        })
-        root.addView(Button(this).apply {
-            text = "Open StreetBite staff dashboard"
-            setOnClickListener { openOrderPage() }
-        })
-        root.addView(TextView(this).apply {
-            text = "For reliable testing, keep this app installed and allow notifications. Some Android manufacturers restrict background broadcasts."
-            textSize = 13f
-            setPadding(0, 28, 0, 0)
-        })
-        setContentView(root)
-        requestNeededPermissions()
+        findViewById<TextView>(R.id.server).text = "Connected to " + (Uri.parse(BASE_URL).host ?: BASE_URL)
+        refreshStatus()
+        if (!allGranted()) requestNeededPermissions()
+    }
+
+    // Come back from the permission dialog or the phone's settings: show what is allowed now.
+    override fun onResume() {
+        super.onResume()
+        if (findViewById<View>(R.id.headline) != null) refreshStatus()
+    }
+
+    private fun isGranted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    private fun notificationsOn() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    private fun allGranted() = isGranted(Manifest.permission.READ_PHONE_STATE) && isGranted(Manifest.permission.READ_CALL_LOG) && notificationsOn()
+
+    private fun refreshStatus() {
+        showStamp(R.id.stamp_phone, isGranted(Manifest.permission.READ_PHONE_STATE))
+        showStamp(R.id.stamp_number, isGranted(Manifest.permission.READ_CALL_LOG))
+        showStamp(R.id.stamp_notify, notificationsOn())
+        val ready = allGranted()
+        findViewById<TextView>(R.id.headline).text = if (ready) "Ready for calls" else "Almost set up"
+        findViewById<TextView>(R.id.subhead).text = if (ready) "After each call you will be asked if it was an order." else "Allow these so this phone can ask about orders after calls."
+        findViewById<Button>(R.id.btn_allow).visibility = if (ready) View.GONE else View.VISIBLE
+    }
+
+    // A small rubber stamp: ink when allowed, red and slightly crooked when something is still missing.
+    private fun showStamp(id: Int, ok: Boolean) {
+        findViewById<TextView>(id).apply {
+            text = if (ok) "ALLOWED" else "NOT YET"
+            setBackgroundResource(if (ok) R.drawable.stamp_ok else R.drawable.stamp_warn)
+            setTextColor(getColor(if (ok) R.color.ink else R.color.red))
+            rotation = if (ok) 0f else -2f
+        }
     }
 
     private fun requestNeededPermissions() {
@@ -65,7 +76,7 @@ class MainActivity : Activity() {
         if (checkSelfPermission(Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.READ_CALL_LOG)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.POST_NOTIFICATIONS)
         if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), requestCode)
-        else Toast.makeText(this, "StreetBite call notifications are enabled.", Toast.LENGTH_SHORT).show()
+        else refreshStatus()
     }
 
     private fun createChannel() {

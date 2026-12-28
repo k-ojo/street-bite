@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same palette as the website (client/src/style.css). -->
+<resources>
+    <color name="ink">#261510</color>
+    <color name="bark">#5A3624</color>
+    <color name="kraft">#D9AE80</color>
+    <color name="kraft_deep">#BF9158</color>
+    <color name="paper">#FFFDF9</color>
+    <color name="red">#B3281E</color>
+    <color name="red_deep">#8F1F16</color>
+    <color name="muted">#4A2A1A</color>
+    <color name="muted_paper">#5B4638</color>
+    <color name="rule">#E9DCC9</color>
+    <color name="lift">#555A3624</color>
+</resources>

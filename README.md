@@ -122,6 +122,8 @@ Suggested test data: `Test Customer`, `0240000000`, pickup, one Jollof rice with
 4. Grant **Phone** permission and **Notifications** permission when prompted.
 5. Keep the companion installed. Check Android Settings → Apps → StreetBite Calls → Notifications are enabled. If the phone has battery optimization controls, allow background activity for testing.
 
+The helper screen uses the same look as the website: kraft background, white paper cards, red "stamp" labels and the typewriter font. Each permission shows a stamp (**ALLOWED** or **NOT YET**) that updates when you come back from the permission dialog, so you can see at a glance what is missing. Fonts are Special Elite (Apache 2.0) and DM Mono (SIL Open Font License), bundled in `android/app/src/main/res/font/`. Colors live in `res/values/colors.xml` and match `client/src/style.css`.
+
 ### Test the real call event
 
 Use a second phone to call the Android test phone. Answer the call, speak briefly, then hang up. After the call ends, StreetBite should display a notification asking whether the call resulted in an order. Tap **Create order**; the browser should open the staff app with the new phone-order form. Tap **No order** to dismiss without creating an order.
