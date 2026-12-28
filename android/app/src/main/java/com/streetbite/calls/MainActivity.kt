@@ -18,7 +18,7 @@ import android.widget.Toast
 
 // Where the StreetBite web app runs. Emulator: http://10.0.2.2:5173. Real phone: your computer's address
 // (for example http://192.168.1.20:5173) or the deployed https:// address.
-private const val BASE_URL = "http://10.0.2.2:5173"
+private const val BASE_URL = "https://street-bite-iota.vercel.app"
 
 class MainActivity : Activity() {
     private val requestCode = 41
